@@ -1,15 +1,18 @@
 # Skill: Rate Limiter
 
 ## Description
+
 Configure and manage rate limiting for tool invocations. Rate limiting prevents abuse and ensures fair usage of tools by restricting the number of requests that can be made within a specified time window.
 
 ## When to Use
+
 - Protecting upstream services from overload
 - Preventing abuse of expensive operations
 - Implementing per-session or per-tool limits
 - Managing burst traffic
 
 ## Capabilities
+
 - Token bucket algorithm implementation
 - Per-tool rate limits
 - Per-session rate limits
@@ -27,21 +30,21 @@ rate_limits:
     requests_per_minute: 60
     requests_per_hour: 1000
     burst_capacity: 10
-    
+
   # Per-tool specific limits
   per_tool:
     "database_execute":
       requests_per_minute: 10
       burst_capacity: 3
-      
+
     "file_write":
       requests_per_minute: 30
       burst_capacity: 5
-      
+
     "shell_exec":
       requests_per_minute: 5
       burst_capacity: 1
-      
+
   # Per-session limits
   per_session:
     max_requests_per_minute: 100
@@ -51,6 +54,7 @@ rate_limits:
 ## Implementation
 
 ### Token Bucket Algorithm
+
 ```typescript
 // src/policies/rate-limiter.ts
 export class TokenBucket {
@@ -68,7 +72,7 @@ export class TokenBucket {
 
   consume(tokens: number = 1): boolean {
     this.refill();
-    
+
     if (this.tokens >= tokens) {
       this.tokens -= tokens;
       return true;
@@ -80,7 +84,7 @@ export class TokenBucket {
     const now = Date.now();
     const timePassed = now - this.lastRefill;
     const newTokens = timePassed * this.refillRate;
-    
+
     this.tokens = Math.min(this.capacity, this.tokens + newTokens);
     this.lastRefill = now;
   }
@@ -94,6 +98,7 @@ export class TokenBucket {
 ```
 
 ### Rate Limiter Manager
+
 ```typescript
 // src/policies/rate-limiter-manager.ts
 export class RateLimiterManager {
@@ -224,6 +229,7 @@ Retry-After: 1000
 ## Testing
 
 ### Unit Tests
+
 ```typescript
 describe('TokenBucket', () => {
   it('should allow requests within capacity', () => {
@@ -236,7 +242,7 @@ describe('TokenBucket', () => {
   it('should refill tokens over time', async () => {
     const bucket = new TokenBucket(10, 0.1); // 10 tokens, 0.1 token/ms
     bucket.consume(10); // Empty the bucket
-    
+
     await sleep(100); // Wait 100ms
     expect(bucket.consume(10)).toBe(true); // Should have ~10 tokens
   });
@@ -244,12 +250,14 @@ describe('TokenBucket', () => {
 ```
 
 ## Output
+
 - Token bucket rate limiter implementation
 - Per-tool, per-session, and global rate limiting
 - Proper error responses with retry information
 - Rate limit headers in responses
 
 ## Related Skills
+
 - `policy-engine` - Integrate rate limiting as a policy
 - `cost-tracker` - Combine with cost-based limits
 - `testing` - Test rate limiter implementation

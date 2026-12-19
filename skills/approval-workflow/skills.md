@@ -1,9 +1,11 @@
 # Skill: Approval Workflow
 
 ## Description
+
 Set up human-in-the-loop approvals for the tool-use-firewall. This skill enables requiring human approval for high-risk operations before they are executed, providing multiple approval interfaces and multi-level approval chains.
 
 ## When to Use
+
 - Requiring approval for destructive database operations
 - Implementing multi-level approval for sensitive actions
 - Setting up emergency break-glass procedures
@@ -11,6 +13,7 @@ Set up human-in-the-loop approvals for the tool-use-firewall. This skill enables
 - Integrating with external approval systems
 
 ## Capabilities
+
 - Multiple approval interfaces (CLI, webhook, Slack)
 - Multi-level approval chains
 - Timeout handling
@@ -25,10 +28,10 @@ Set up human-in-the-loop approvals for the tool-use-firewall. This skill enables
 approvals:
   # Default timeout for approvals (5 minutes)
   default_timeout_ms: 300000
-  
+
   # Maximum pending approvals before oldest are evicted (prevents memory exhaustion)
   max_pending_approvals: 1000
-  
+
   # Operations requiring approval
   required_for:
     # Database operations
@@ -39,7 +42,7 @@ approvals:
           flags: "i"
       approvers: ["security-team"]
       min_approvals: 1
-      
+
     # File system operations in sensitive directories
     - tools: ["file_write"]
       conditions:
@@ -47,7 +50,7 @@ approvals:
           matches: "^/etc/|^/var/|^/usr/|^/opt/"
       approvers: ["ops-team", "security-team"]
       min_approvals: 2
-      
+
     # Shell command execution
     - tools: ["shell_exec"]
       conditions:
@@ -56,33 +59,33 @@ approvals:
           flags: "i"
       approvers: ["ops-team"]
       min_approvals: 1
-      
+
     # Any operation above cost threshold
     - cost_threshold: 10.00
       approvers: ["finance-team"]
       min_approvals: 1
-  
+
   # Approver groups
   approver_groups:
     security-team:
       type: "webhook"
       url: "https://security.company.com/api/approvals"
       api_key_env: "SECURITY_API_KEY"
-      
+
     ops-team:
       type: "slack"
       channel: "#ops-approvals"
       bot_token_env: "SLACK_BOT_TOKEN"
-      
+
     finance-team:
       type: "email"
       recipients: ["finance@company.com"]
       smtp_env: "SMTP_CONFIG"
-  
+
   # Emergency override (break-glass)
   emergency_override:
     enabled: true
-    requires_approval: true  # Still needs post-incident review
+    requires_approval: true # Still needs post-incident review
     audit_level: "FULL"
     token_env: "BREAK_GLASS_TOKEN"
 ```
@@ -90,6 +93,7 @@ approvals:
 ## Implementation
 
 ### Approval Workflow Manager
+
 ```typescript
 // src/policies/approval-workflow.ts
 export interface ApprovalRequest {
@@ -121,7 +125,7 @@ export class ApprovalWorkflow {
     this.config = config;
     this.maxPendingApprovals = config.max_pending_approvals || 1000;
     this.approverGroups = this.initializeApproverGroups(config.approver_groups);
-    
+
     // Cleanup expired approvals periodically
     this.cleanupInterval = setInterval(() => this.cleanupExpired(), 60000);
   }
@@ -136,7 +140,7 @@ export class ApprovalWorkflow {
   async requestApproval(context: RequestContext): Promise<ApprovalResult> {
     const approvalId = generateUUID();
     const requiredApprovers = this.determineRequiredApprovers(context);
-    
+
     const request: ApprovalRequest = {
       id: approvalId,
       context,
@@ -147,7 +151,7 @@ export class ApprovalWorkflow {
       approvals: [],
       denials: [],
     };
-    
+
     // Evict oldest pending approval if at capacity to prevent unbounded growth
     if (this.pendingApprovals.size >= this.maxPendingApprovals) {
       const oldestId = this.pendingApprovals.keys().next().value;
@@ -157,10 +161,10 @@ export class ApprovalWorkflow {
     }
 
     this.pendingApprovals.set(approvalId, request);
-    
+
     // Notify all required approvers
     await this.notifyApprovers(request);
-    
+
     return {
       action: 'APPROVAL_REQUIRED',
       approvalId,
@@ -170,26 +174,26 @@ export class ApprovalWorkflow {
   }
 
   async approve(
-    approvalId: string, 
-    approverId: string, 
+    approvalId: string,
+    approverId: string,
     approverGroup: string,
-    comment?: string
+    comment?: string,
   ): Promise<ApprovalStatus> {
     const request = this.pendingApprovals.get(approvalId);
     if (!request || request.status !== 'PENDING') {
       return { success: false, reason: 'Invalid or expired approval request' };
     }
-    
+
     // Check if this approver is in the required list
     if (!request.requiredApprovers.includes(approverGroup)) {
       return { success: false, reason: 'Approver not authorized for this request' };
     }
-    
+
     // Check if already approved by this group
-    if (request.approvals.some(a => a.approverGroup === approverGroup)) {
+    if (request.approvals.some((a) => a.approverGroup === approverGroup)) {
       return { success: false, reason: 'Already approved by this group' };
     }
-    
+
     // Add approval
     request.approvals.push({
       approverId,
@@ -197,28 +201,32 @@ export class ApprovalWorkflow {
       timestamp: Date.now(),
       comment,
     });
-    
+
     // Check if we have enough approvals
     if (this.isFullyApproved(request)) {
       request.status = 'APPROVED';
       this.pendingApprovals.delete(approvalId);
       return { success: true, status: 'APPROVED' };
     }
-    
-    return { success: true, status: 'PENDING', pendingApprovals: this.getPendingApproverGroups(request) };
+
+    return {
+      success: true,
+      status: 'PENDING',
+      pendingApprovals: this.getPendingApproverGroups(request),
+    };
   }
 
   async deny(
-    approvalId: string, 
-    approverId: string, 
+    approvalId: string,
+    approverId: string,
     approverGroup: string,
-    reason?: string
+    reason?: string,
   ): Promise<ApprovalStatus> {
     const request = this.pendingApprovals.get(approvalId);
     if (!request || request.status !== 'PENDING') {
       return { success: false, reason: 'Invalid or expired approval request' };
     }
-    
+
     // Any denial from a required group denies the request
     if (request.requiredApprovers.includes(approverGroup)) {
       request.status = 'DENIED';
@@ -228,34 +236,34 @@ export class ApprovalWorkflow {
         timestamp: Date.now(),
         reason,
       });
-      
+
       this.pendingApprovals.delete(approvalId);
       return { success: true, status: 'DENIED', reason };
     }
-    
+
     return { success: false, reason: 'Approver not authorized for this request' };
   }
 
   private isFullyApproved(request: ApprovalRequest): boolean {
-    const approvedGroups = new Set(request.approvals.map(a => a.approverGroup));
-    return request.requiredApprovers.every(group => approvedGroups.has(group));
+    const approvedGroups = new Set(request.approvals.map((a) => a.approverGroup));
+    return request.requiredApprovers.every((group) => approvedGroups.has(group));
   }
 
   private getPendingApproverGroups(request: ApprovalRequest): string[] {
-    const approvedGroups = new Set(request.approvals.map(a => a.approverGroup));
-    return request.requiredApprovers.filter(group => !approvedGroups.has(group));
+    const approvedGroups = new Set(request.approvals.map((a) => a.approverGroup));
+    return request.requiredApprovers.filter((group) => !approvedGroups.has(group));
   }
 
   private async notifyApprovers(request: ApprovalRequest): Promise<void> {
     const pendingGroups = this.getPendingApproverGroups(request);
-    
+
     await Promise.all(
       pendingGroups.map(async (group) => {
         const approver = this.approverGroups.get(group);
         if (approver) {
           await approver.notify(request);
         }
-      })
+      }),
     );
   }
 
@@ -272,6 +280,7 @@ export class ApprovalWorkflow {
 ```
 
 ### Webhook Approver
+
 ```typescript
 // src/policies/approvers/webhook-approver.ts
 export class WebhookApprover implements ApproverGroup {
@@ -288,7 +297,7 @@ export class WebhookApprover implements ApproverGroup {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${this.apiKey}`,
+        Authorization: `Bearer ${this.apiKey}`,
       },
       body: JSON.stringify({
         event: 'approval_requested',
@@ -305,7 +314,8 @@ export class WebhookApprover implements ApproverGroup {
 ```
 
 ### Slack Approver
-```typescript
+
+````typescript
 // src/policies/approvers/slack-approver.ts
 export class SlackApprover implements ApproverGroup {
   private channel: string;
@@ -325,15 +335,15 @@ export class SlackApprover implements ApproverGroup {
           type: 'section',
           text: {
             type: 'mrkdwn',
-            text: `*Tool:* ${request.context.toolName}\n*Agent:* ${request.context.agentId}\n*Expires:* ${new Date(request.expiresAt).toISOString()}`
-          }
+            text: `*Tool:* ${request.context.toolName}\n*Agent:* ${request.context.agentId}\n*Expires:* ${new Date(request.expiresAt).toISOString()}`,
+          },
         },
         {
           type: 'section',
           text: {
             type: 'mrkdwn',
-            text: '```' + JSON.stringify(request.context.arguments, null, 2) + '```'
-          }
+            text: '```' + JSON.stringify(request.context.arguments, null, 2) + '```',
+          },
         },
         {
           type: 'actions',
@@ -342,33 +352,34 @@ export class SlackApprover implements ApproverGroup {
               type: 'button',
               text: { type: 'plain_text', text: '✅ Approve' },
               value: `approve:${request.id}`,
-              action_id: 'approve'
+              action_id: 'approve',
             },
             {
               type: 'button',
               text: { type: 'plain_text', text: '❌ Deny' },
               value: `deny:${request.id}`,
               action_id: 'deny',
-              style: { danger: true }
-            }
-          ]
-        }
-      ]
+              style: { danger: true },
+            },
+          ],
+        },
+      ],
     };
 
     await fetch('https://slack.com/api/chat.postMessage', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${this.botToken}`,
+        Authorization: `Bearer ${this.botToken}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(message),
     });
   }
 }
-```
+````
 
 ### Emergency Override (Break-Glass)
+
 ```typescript
 // src/policies/emergency-override.ts
 export class EmergencyOverride {
@@ -385,7 +396,7 @@ export class EmergencyOverride {
   async validate(token: string, context: RequestContext): Promise<boolean> {
     if (!this.enabled) return false;
     if (token !== this.token) return false;
-    
+
     // Log the emergency override
     await this.auditLogger.log({
       type: 'EMERGENCY_OVERRIDE',
@@ -399,7 +410,7 @@ export class EmergencyOverride {
       },
       latency: 0,
     });
-    
+
     return true;
   }
 }
@@ -407,16 +418,17 @@ export class EmergencyOverride {
 
 ## Approval Status Codes
 
-| Status | Description |
-|--------|-------------|
-| `PENDING` | Waiting for approvals |
-| `APPROVED` | All required approvals received |
-| `DENIED` | At least one required approver denied |
-| `EXPIRED` | Approval timeout exceeded |
+| Status     | Description                           |
+| ---------- | ------------------------------------- |
+| `PENDING`  | Waiting for approvals                 |
+| `APPROVED` | All required approvals received       |
+| `DENIED`   | At least one required approver denied |
+| `EXPIRED`  | Approval timeout exceeded             |
 
 ## Error Responses
 
 ### Approval Required
+
 ```json
 {
   "error": {
@@ -433,6 +445,7 @@ export class EmergencyOverride {
 ```
 
 ### Approval Expired
+
 ```json
 {
   "error": {
@@ -449,6 +462,7 @@ export class EmergencyOverride {
 ## Testing
 
 ### Unit Tests
+
 ```typescript
 describe('ApprovalWorkflow', () => {
   let workflow: ApprovalWorkflow;
@@ -457,8 +471,8 @@ describe('ApprovalWorkflow', () => {
     workflow = new ApprovalWorkflow({
       default_timeout_ms: 300000,
       approver_groups: {
-        'security-team': { type: 'webhook', url: 'http://test.com' }
-      }
+        'security-team': { type: 'webhook', url: 'http://test.com' },
+      },
     });
   });
 
@@ -466,7 +480,7 @@ describe('ApprovalWorkflow', () => {
     const result = await workflow.requestApproval({
       sessionId: 'test',
       toolName: 'database_execute',
-      arguments: { query: 'DROP TABLE users' }
+      arguments: { query: 'DROP TABLE users' },
     });
 
     expect(result.action).toBe('APPROVAL_REQUIRED');
@@ -477,14 +491,10 @@ describe('ApprovalWorkflow', () => {
     const request = await workflow.requestApproval({
       sessionId: 'test',
       toolName: 'database_execute',
-      arguments: { query: 'DROP TABLE users' }
+      arguments: { query: 'DROP TABLE users' },
     });
 
-    const approval = await workflow.approve(
-      request.approvalId,
-      'user1',
-      'security-team'
-    );
+    const approval = await workflow.approve(request.approvalId, 'user1', 'security-team');
 
     expect(approval.success).toBe(true);
     expect(approval.status).toBe('APPROVED');
@@ -494,14 +504,14 @@ describe('ApprovalWorkflow', () => {
     const request = await workflow.requestApproval({
       sessionId: 'test',
       toolName: 'database_execute',
-      arguments: { query: 'DROP TABLE users' }
+      arguments: { query: 'DROP TABLE users' },
     });
 
     const denial = await workflow.deny(
       request.approvalId,
       'user1',
       'security-team',
-      'Too dangerous'
+      'Too dangerous',
     );
 
     expect(denial.success).toBe(true);
@@ -511,6 +521,7 @@ describe('ApprovalWorkflow', () => {
 ```
 
 ## Output
+
 - Complete approval workflow system
 - Multiple approval interfaces
 - Multi-level approval support
@@ -518,6 +529,7 @@ describe('ApprovalWorkflow', () => {
 - Comprehensive audit trail
 
 ## Related Skills
+
 - `policy-engine` - Integrate approval requirements
 - `audit-logger` - Log approval events
 - `security-review` - Review approval patterns

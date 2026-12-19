@@ -28,22 +28,28 @@ pnpm add @reaatech/tool-use-firewall-audit
 ## Quick Start
 
 ```typescript
-import { AuditLogger, type AuditEvent } from "@reaatech/tool-use-firewall-audit";
+import { AuditLogger, type AuditEvent } from '@reaatech/tool-use-firewall-audit';
 
 const logger = new AuditLogger({
   config: {
-    level: "full",
+    level: 'full',
     output: [
       // Rotating local file: rotate daily, keep 14 files, gzip the old ones.
-      { type: "file", path: "/var/log/audit.log", rotation: "daily", max_files: 14, compress: true },
+      {
+        type: 'file',
+        path: '/var/log/audit.log',
+        rotation: 'daily',
+        max_files: 14,
+        compress: true,
+      },
       // Forward to a SIEM/log aggregator over HTTP (optional Bearer auth), and
       // also keep a rotating local copy. `path` is optional for sidecars.
       {
-        type: "sidecar",
-        endpoint: "https://siem.example/ingest",
-        api_key_env: "SIEM_TOKEN",
-        path: "/var/log/audit-sidecar.log",
-        rotation: "size",
+        type: 'sidecar',
+        endpoint: 'https://siem.example/ingest',
+        api_key_env: 'SIEM_TOKEN',
+        path: '/var/log/audit-sidecar.log',
+        rotation: 'size',
         max_size_bytes: 10485760,
       },
     ],
@@ -52,23 +58,23 @@ const logger = new AuditLogger({
 });
 
 await logger.log({
-  type: "REQUEST_ALLOWED",
-  sessionId: "sess_123",
-  toolName: "db_query",
-  decision: "ALLOW",
+  type: 'REQUEST_ALLOWED',
+  sessionId: 'sess_123',
+  toolName: 'db_query',
+  decision: 'ALLOW',
   latency: 42,
 });
 ```
 
 ## Exports
 
-| Export | Description |
-|--------|-------------|
-| `AuditLogger` | Main logger class: `log(event)` with configurable levels and redaction; `close()` flushes file sinks on shutdown |
-| `AuditEvent` | `{ type, sessionId, toolName?, arguments?, response?, decision, blockedBy?, approvalId?, latency, metadata? }` |
-| `AuditDecision` | Union: `'ALLOW'` \| `'BLOCK'` \| `'APPROVAL_REQUIRED'` |
-| `AuditLoggerOptions` | `{ config?: AuditConfig, silent?: boolean }` |
-| `RotatingFileSink` / `FileSinkOptions` | Standalone rotating newline-delimited JSON file writer (daily/size rotation, retention, gzip) |
+| Export                                 | Description                                                                                                      |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `AuditLogger`                          | Main logger class: `log(event)` with configurable levels and redaction; `close()` flushes file sinks on shutdown |
+| `AuditEvent`                           | `{ type, sessionId, toolName?, arguments?, response?, decision, blockedBy?, approvalId?, latency, metadata? }`   |
+| `AuditDecision`                        | Union: `'ALLOW'` \| `'BLOCK'` \| `'APPROVAL_REQUIRED'`                                                           |
+| `AuditLoggerOptions`                   | `{ config?: AuditConfig, silent?: boolean }`                                                                     |
+| `RotatingFileSink` / `FileSinkOptions` | Standalone rotating newline-delimited JSON file writer (daily/size rotation, retention, gzip)                    |
 
 ## License
 

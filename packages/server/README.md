@@ -52,31 +52,33 @@ tool-use-firewall --validate ./policy.yaml
 
 ### CLI flags
 
-| Flag | Description |
-| ---- | ----------- |
-| `--config, -c <path>` | Policy YAML file (required to run the proxy) |
-| `--upstream, -u <command>` | Command to spawn the upstream MCP server (required to run the proxy) |
-| `--upstream-args <string>` | Space-separated upstream args for scripted environments |
-| `--approval-port <port>` | Port for the approval HTTP API |
-| `--http-port <port>` | Port for the HTTP transport |
-| `--dry-run` | Shadow mode: log what would be blocked without enforcing |
-| `--init` | Scaffold a `policy.generated.yaml` from the upstream's `tools/list` |
-| `--validate <path>` | Validate a policy and exit (no proxy) |
-| `--help, -h` / `--version, -v` | Show help / version |
+| Flag                           | Description                                                          |
+| ------------------------------ | -------------------------------------------------------------------- |
+| `--config, -c <path>`          | Policy YAML file (required to run the proxy)                         |
+| `--upstream, -u <command>`     | Command to spawn the upstream MCP server (required to run the proxy) |
+| `--upstream-args <string>`     | Space-separated upstream args for scripted environments              |
+| `--approval-port <port>`       | Port for the approval HTTP API                                       |
+| `--http-port <port>`           | Port for the HTTP transport                                          |
+| `--dry-run`                    | Shadow mode: log what would be blocked without enforcing             |
+| `--init`                       | Scaffold a `policy.generated.yaml` from the upstream's `tools/list`  |
+| `--validate <path>`            | Validate a policy and exit (no proxy)                                |
+| `--help, -h` / `--version, -v` | Show help / version                                                  |
+
+The optional HTTP transport binds to loopback by default. Non-loopback binds require `transports.http.token_env`; set `allowed_hosts` for externally visible hostnames. Bearer authentication, Host/Origin checks, throttling, and a 10 MB streaming body limit apply to HTTP requests.
 
 ```typescript
-import { MCPProxyServer } from "@reaatech/tool-use-firewall-server";
+import { MCPProxyServer } from '@reaatech/tool-use-firewall-server';
 
 const server = new MCPProxyServer({
-  policyPath: "./policies/default.yaml",
-  upstreamCommand: "node",
-  upstreamArgs: ["./my-mcp-server.js"],
+  policyPath: './policies/default.yaml',
+  upstreamCommand: 'node',
+  upstreamArgs: ['./my-mcp-server.js'],
 });
 
 await server.start();
 
 // Graceful shutdown
-process.on("SIGINT", async () => {
+process.on('SIGINT', async () => {
   await server.stop();
   process.exit(0);
 });
@@ -84,17 +86,17 @@ process.on("SIGINT", async () => {
 
 ## Exports
 
-| Export | Source | Description |
-|--------|--------|-------------|
-| `MCPProxyServer` | server | Main proxy server class |
-| `InterceptorPipeline` | server | Middleware orchestration pipeline |
-| `FirewallError`, etc. | core | All error classes |
-| `Logger` | core | Structured logger |
-| `redact`, `safeRegExp`, `globToRegex` | core | Utilities |
-| `loadPolicyConfig`, `PolicyConfig`, `RuleCondition`, `ExceptionCondition` | config | Policy loading and types |
-| `PolicyEngine`, `RateLimiter`, etc. | policies | Policy components |
-| `ApprovalWorkflow`, `createApprovalApi` | approvals | Approval system |
-| `AuditLogger` | audit | Audit logging |
+| Export                                                                    | Source    | Description                       |
+| ------------------------------------------------------------------------- | --------- | --------------------------------- |
+| `MCPProxyServer`                                                          | server    | Main proxy server class           |
+| `InterceptorPipeline`                                                     | server    | Middleware orchestration pipeline |
+| `FirewallError`, etc.                                                     | core      | All error classes                 |
+| `Logger`                                                                  | core      | Structured logger                 |
+| `redact`, `safeRegExp`, `globToRegex`                                     | core      | Utilities                         |
+| `loadPolicyConfig`, `PolicyConfig`, `RuleCondition`, `ExceptionCondition` | config    | Policy loading and types          |
+| `PolicyEngine`, `RateLimiter`, etc.                                       | policies  | Policy components                 |
+| `ApprovalWorkflow`, `createApprovalApi`                                   | approvals | Approval system                   |
+| `AuditLogger`                                                             | audit     | Audit logging                     |
 
 ## License
 

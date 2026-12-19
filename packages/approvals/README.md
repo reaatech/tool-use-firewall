@@ -30,22 +30,25 @@ pnpm add @reaatech/tool-use-firewall-approvals
 ## Quick Start
 
 ```typescript
-import { ApprovalWorkflow, createApprovalApi } from "@reaatech/tool-use-firewall-approvals";
-import { createRequestContext } from "@reaatech/tool-use-firewall-core";
+import { ApprovalWorkflow, createApprovalApi } from '@reaatech/tool-use-firewall-approvals';
+import { createRequestContext } from '@reaatech/tool-use-firewall-core';
 
 const workflow = new ApprovalWorkflow({
   default_timeout_ms: 300000,
   max_pending_approvals: 1000,
-  required_for: [{ tools: ["dangerous_tool"], approvers: ["admin"], min_approvals: 1 }],
+  required_for: [{ tools: ['dangerous_tool'], approvers: ['admin'], min_approvals: 1 }],
 });
 
 // Create the Express approval API
-const app = createApprovalApi(workflow, "your-api-key");
+const app = createApprovalApi(workflow, 'your-api-key');
 app.listen(8080);
 
 // Request approval — returns an approval ID (does not throw)
 const ctx = createRequestContext({
-  requestId: "1", sessionId: "s1", method: "tools/call", toolName: "dangerous_tool",
+  requestId: '1',
+  sessionId: 's1',
+  method: 'tools/call',
+  toolName: 'dangerous_tool',
 });
 const approvalId = await workflow.requestApproval(ctx);
 console.log(approvalId); // "appr_<uuid>"
@@ -53,18 +56,18 @@ console.log(approvalId); // "appr_<uuid>"
 
 ## Exports
 
-| Export | Description |
-|--------|-------------|
-| `ApprovalWorkflow` | Core workflow engine: `requestApproval`, `approve`, `deny`, `getStatus`, `listPending` |
-| `createApprovalApi` | Express app factory: routes at `/api/v1/approvals/*` with Bearer auth |
-| `CLIApprover` | Console-based `ApproverGroup` for local approval prompts |
-| `WebhookApprover` / `WebhookApproverConfig` | HTTP-based `ApproverGroup` for external approval systems |
-| `SlackApprover` / `SlackApproverConfig` | Posts approval requests to a Slack channel via an incoming webhook |
-| `DiscordApprover` / `DiscordApproverConfig` | Posts approval requests to a Discord channel via an incoming webhook |
-| `CLIApproverConfig` | Config type for `CLIApprover` |
-| `ApprovalRequest` | `{ id, context, status, createdAt, expiresAt, requiredApprovers, approvals, denials, minApprovals }` |
-| `ApprovalResult` | `{ success, status?, pendingApprovers?, reason? }` |
-| `ApproverGroup` | Interface: `notify(request: ApprovalRequest): Promise<void>` |
+| Export                                      | Description                                                                                          |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `ApprovalWorkflow`                          | Core workflow engine: `requestApproval`, `approve`, `deny`, `getStatus`, `listPending`               |
+| `createApprovalApi`                         | Express app factory: routes at `/api/v1/approvals/*` with Bearer auth                                |
+| `CLIApprover`                               | Console-based `ApproverGroup` for local approval prompts                                             |
+| `WebhookApprover` / `WebhookApproverConfig` | HTTP-based `ApproverGroup` for external approval systems                                             |
+| `SlackApprover` / `SlackApproverConfig`     | Posts approval requests to a Slack channel via an incoming webhook                                   |
+| `DiscordApprover` / `DiscordApproverConfig` | Posts approval requests to a Discord channel via an incoming webhook                                 |
+| `CLIApproverConfig`                         | Config type for `CLIApprover`                                                                        |
+| `ApprovalRequest`                           | `{ id, context, status, createdAt, expiresAt, requiredApprovers, approvals, denials, minApprovals }` |
+| `ApprovalResult`                            | `{ success, status?, pendingApprovers?, reason? }`                                                   |
+| `ApproverGroup`                             | Interface: `notify(request: ApprovalRequest): Promise<void>`                                         |
 
 ## License
 

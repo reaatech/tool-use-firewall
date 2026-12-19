@@ -1,14 +1,14 @@
-version: '1.0'
+version: "1.0"
 settings:
   default_action: allow
   read_only: true
 
 read_only_exceptions:
-  - tools: ['database_execute']
+  - tools: ["database_execute"]
     conditions:
       - argument: query
         pattern: '^SELECT\\s+'
-        flags: 'i'
+        flags: "i"
 
 emergency_override:
   enabled: true

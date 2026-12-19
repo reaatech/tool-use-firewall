@@ -29,58 +29,58 @@ pnpm add @reaatech/tool-use-firewall-core
 ## Quick Start
 
 ```typescript
-import { FirewallError, Logger, redact, safeRegExp } from "@reaatech/tool-use-firewall-core";
+import { FirewallError, Logger, redact, safeRegExp } from '@reaatech/tool-use-firewall-core';
 
 // Throw typed errors
-throw new FirewallError({ code: "POLICY_VIOLATION", message: "Blocked by policy" });
+throw new FirewallError({ code: 'POLICY_VIOLATION', message: 'Blocked by policy' });
 
 // Structured logging (writes to stderr)
-const log = new Logger("MyService");
-log.info("Request processed", { toolName: "db_query", latency: 42 });
+const log = new Logger('MyService');
+log.info('Request processed', { toolName: 'db_query', latency: 42 });
 
 // Redact sensitive data
-const safe = redact({ api_key: "sk-1234", query: "SELECT 1" });
+const safe = redact({ api_key: 'sk-1234', query: 'SELECT 1' });
 // → { api_key: "[REDACTED]", query: "SELECT 1" }
 
 // Safe regex compilation
-const re = safeRegExp("^SELECT\\s+.*$", "i");
+const re = safeRegExp('^SELECT\\s+.*$', 'i');
 ```
 
 ## Exports
 
 ### Types
 
-| Export | Description |
-|--------|-------------|
-| `RequestContext` | Immutable request metadata flowing through the pipeline: `requestId`, `sessionId`, `method`, `toolName`, `arguments`, `metadata` |
-| `createRequestContext` | Factory for constructing a `RequestContext` with `receivedAt` timestamp and empty `metadata` map |
-| `Middleware` | Interface: `execute(context: RequestContext): Promise<MiddlewareResult>` |
-| `MiddlewareAction` | Union: `'CONTINUE'` \| `'BLOCK'` \| `'APPROVAL_REQUIRED'` |
-| `MiddlewareResult` | `{ action, reason?, metadata? }` |
-| `InterceptorResponse` | `{ allowed, action, reason?, metadata? }` |
+| Export                 | Description                                                                                                                      |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `RequestContext`       | Immutable request metadata flowing through the pipeline: `requestId`, `sessionId`, `method`, `toolName`, `arguments`, `metadata` |
+| `createRequestContext` | Factory for constructing a `RequestContext` with `receivedAt` timestamp and empty `metadata` map                                 |
+| `Middleware`           | Interface: `execute(context: RequestContext): Promise<MiddlewareResult>`                                                         |
+| `MiddlewareAction`     | Union: `'CONTINUE'` \| `'BLOCK'` \| `'APPROVAL_REQUIRED'`                                                                        |
+| `MiddlewareResult`     | `{ action, reason?, metadata? }`                                                                                                 |
+| `InterceptorResponse`  | `{ allowed, action, reason?, metadata? }`                                                                                        |
 
 ### Error Classes
 
-| Class | Code | Description |
-|-------|------|-------------|
-| `FirewallError` | (custom) | Base error with `code`, `message`, `requestId`, `details`, `toJSON()` |
-| `PolicyViolationError` | `POLICY_VIOLATION` | Blocked by a policy rule |
-| `RateLimitError` | `RATE_LIMIT_EXCEEDED` | Rate limit hit, includes `retryAfterMs` |
-| `ValidationError` | `VALIDATION_ERROR` | Argument validation failed |
-| `BudgetExceededError` | `BUDGET_EXCEEDED` | Session cost budget exceeded |
-| `ApprovalRequiredError` | `APPROVAL_REQUIRED` | Human approval required, includes `approvalId` |
+| Class                   | Code                  | Description                                                           |
+| ----------------------- | --------------------- | --------------------------------------------------------------------- |
+| `FirewallError`         | (custom)              | Base error with `code`, `message`, `requestId`, `details`, `toJSON()` |
+| `PolicyViolationError`  | `POLICY_VIOLATION`    | Blocked by a policy rule                                              |
+| `RateLimitError`        | `RATE_LIMIT_EXCEEDED` | Rate limit hit, includes `retryAfterMs`                               |
+| `ValidationError`       | `VALIDATION_ERROR`    | Argument validation failed                                            |
+| `BudgetExceededError`   | `BUDGET_EXCEEDED`     | Session cost budget exceeded                                          |
+| `ApprovalRequiredError` | `APPROVAL_REQUIRED`   | Human approval required, includes `approvalId`                        |
 
 ### Utilities
 
-| Export | Description |
-|--------|-------------|
-| `Logger` | JSON structured logger, writes to stderr (never stdout) |
-| `redact` | Deep-redact values using pattern matching |
-| `DEFAULT_REDACTION_PATTERNS` | Built-in patterns: API keys, bearer tokens, emails |
+| Export                        | Description                                                         |
+| ----------------------------- | ------------------------------------------------------------------- |
+| `Logger`                      | JSON structured logger, writes to stderr (never stdout)             |
+| `redact`                      | Deep-redact values using pattern matching                           |
+| `DEFAULT_REDACTION_PATTERNS`  | Built-in patterns: API keys, bearer tokens, emails                  |
 | `safeRegExp(pattern, flags?)` | Compile a regex safely, throws `UnsafeRegexError` on ReDoS patterns |
-| `isSafeRegex(pattern)` | Boolean check for ReDoS safety |
-| `globToRegex(pattern)` | Convert `*`-wildcard glob to anchored regex |
-| `UnsafeRegexError` | Thrown by `safeRegExp` when a pattern is rejected as unsafe |
+| `isSafeRegex(pattern)`        | Boolean check for ReDoS safety                                      |
+| `globToRegex(pattern)`        | Convert `*`-wildcard glob to anchored regex                         |
+| `UnsafeRegexError`            | Thrown by `safeRegExp` when a pattern is rejected as unsafe         |
 
 ## Related Packages
 

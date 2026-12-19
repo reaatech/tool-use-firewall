@@ -1,9 +1,11 @@
 # Skill: Audit Logger
 
 ## Description
+
 Configure audit logging and compliance for the tool-use-firewall. The audit logger captures complete request/response data, provides structured logging, and supports integration with SIEM systems and log aggregation platforms.
 
 ## When to Use
+
 - Implementing compliance requirements
 - Setting up security monitoring
 - Creating audit trails for tool usage
@@ -11,6 +13,7 @@ Configure audit logging and compliance for the tool-use-firewall. The audit logg
 - Meeting regulatory requirements (SOC2, ISO27001, etc.)
 
 ## Capabilities
+
 - Full request/response capture
 - Structured JSON logging
 - Sensitive data redaction
@@ -24,8 +27,8 @@ Configure audit logging and compliance for the tool-use-firewall. The audit logg
 # policy.yaml
 audit:
   # Logging level
-  level: "FULL"  # NONE, SUMMARY, FULL
-  
+  level: "FULL" # NONE, SUMMARY, FULL
+
   # Output destinations
   output:
     # File-based logging
@@ -35,19 +38,19 @@ audit:
       rotation: "daily"
       max_files: 90
       compress: true
-      
+
     # SIEM integration
     - type: "siem"
       endpoint: "https://siem.company.com/api/events"
       api_key_env: "SIEM_API_KEY"
       batch_size: 100
       flush_interval_ms: 5000
-      
+
     # stdout for development
     - type: "stdout"
       format: "json"
       colorize: false
-  
+
   # Sensitive data redaction
   redaction:
     enabled: true
@@ -67,7 +70,7 @@ audit:
       - name: "email"
         pattern: "[\\w.-]+@[\\w.-]+\\.[a-zA-Z]{2,}"
         replacement: "[EMAIL]"
-  
+
   # What to log
   log_events:
     - "REQUEST_RECEIVED"
@@ -85,6 +88,7 @@ audit:
 ## Implementation
 
 ### Audit Logger
+
 ```typescript
 // src/audit/audit-logger.ts
 export interface AuditEntry {
@@ -110,7 +114,7 @@ export class AuditLogger {
 
   constructor(config: AuditConfig) {
     this.redactor = new DataRedactor(config.redaction);
-    this.outputs = config.output.map(o => this.createOutput(o));
+    this.outputs = config.output.map((o) => this.createOutput(o));
   }
 
   async log(event: AuditEvent): Promise<void> {
@@ -131,9 +135,7 @@ export class AuditLogger {
     };
 
     // Write to all configured outputs
-    await Promise.all(
-      this.outputs.map(output => output.write(entry))
-    );
+    await Promise.all(this.outputs.map((output) => output.write(entry)));
   }
 
   private redactSensitive(data: unknown): unknown {
@@ -158,6 +160,7 @@ export class AuditLogger {
 ```
 
 ### File Output with Rotation
+
 ```typescript
 // src/audit/outputs/file-output.ts
 export class FileOutput implements AuditOutput {
@@ -173,53 +176,53 @@ export class FileOutput implements AuditOutput {
       rotate: config.rotation || 'daily',
       compress: config.compress ?? true,
     };
-    
+
     this.stream = fs.createWriteStream(this.path, { flags: 'a' });
-    this.currentSize = fs.existsSync(this.path) ? (fs.statSync(this.path)?.size || 0) : 0;
+    this.currentSize = fs.existsSync(this.path) ? fs.statSync(this.path)?.size || 0 : 0;
   }
 
   async write(entry: AuditEntry): Promise<void> {
     const line = JSON.stringify(entry) + '\n';
-    
+
     // Check if rotation is needed
     if (this.needsRotation()) {
       await this.rotate();
     }
-    
+
     this.stream.write(line);
     this.currentSize += Buffer.byteLength(line);
   }
 
   private needsRotation(): boolean {
     const now = new Date();
-    
+
     if (this.rotation.rotate === 'daily') {
       return this.isNewDay();
     }
-    
+
     if (this.rotation.rotate === 'size') {
       return this.currentSize > 100 * 1024 * 1024; // 100MB
     }
-    
+
     return false;
   }
 
   private async rotate(): Promise<void> {
     this.stream.end();
-    
+
     const timestamp = new Date().toISOString().split('T')[0];
     const oldPath = this.path;
     const newPath = `${this.path}.${timestamp}`;
-    
+
     fs.renameSync(oldPath, newPath);
-    
+
     if (this.rotation.compress) {
       await this.compress(newPath);
     }
-    
+
     // Clean up old files
     await this.cleanupOldFiles();
-    
+
     this.stream = fs.createWriteStream(this.path, { flags: 'a' });
     this.currentSize = 0;
   }
@@ -227,10 +230,10 @@ export class FileOutput implements AuditOutput {
   private async cleanupOldFiles(): Promise<void> {
     const files = await fs.promises.readdir(path.dirname(this.path));
     const auditFiles = files
-      .filter(f => f.startsWith(path.basename(this.path)))
+      .filter((f) => f.startsWith(path.basename(this.path)))
       .sort()
       .reverse();
-    
+
     // Keep only maxFiles
     for (let i = this.rotation.maxFiles; i < auditFiles.length; i++) {
       await fs.promises.unlink(path.join(path.dirname(this.path), auditFiles[i]));
@@ -240,6 +243,7 @@ export class FileOutput implements AuditOutput {
 ```
 
 ### SIEM Integration
+
 ```typescript
 // src/audit/outputs/siem-output.ts
 export class SIEMOutput implements AuditOutput {
@@ -254,14 +258,14 @@ export class SIEMOutput implements AuditOutput {
     this.apiKey = process.env[config.api_key_env] || '';
     this.batchSize = config.batch_size || 100;
     this.flushInterval = config.flush_interval_ms || 5000;
-    
+
     // Auto-flush
     setInterval(() => this.flush(), this.flushInterval);
   }
 
   async write(entry: AuditEntry): Promise<void> {
     this.queue.push(entry);
-    
+
     if (this.queue.length >= this.batchSize) {
       await this.flush();
     }
@@ -269,15 +273,15 @@ export class SIEMOutput implements AuditOutput {
 
   private async flush(): Promise<void> {
     if (this.queue.length === 0) return;
-    
+
     const batch = this.queue.splice(0, this.batchSize);
-    
+
     try {
       await fetch(this.endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.apiKey}`,
+          Authorization: `Bearer ${this.apiKey}`,
         },
         body: JSON.stringify({
           events: batch,
@@ -296,18 +300,18 @@ export class SIEMOutput implements AuditOutput {
 
 ## Audit Event Types
 
-| Event Type | Description | When Triggered |
-|------------|-------------|----------------|
-| `REQUEST_RECEIVED` | Tool call received | Every incoming request |
-| `REQUEST_ALLOWED` | Tool call permitted | After all checks pass |
-| `REQUEST_BLOCKED` | Tool call denied | When any check fails |
-| `APPROVAL_REQUESTED` | Human approval needed | When approval rule matches |
-| `APPROVAL_GRANTED` | Approval given | When approver approves |
-| `APPROVAL_DENIED` | Approval rejected | When approver denies |
-| `RATE_LIMIT_EXCEEDED` | Rate limit hit | When rate limit exceeded |
-| `POLICY_VIOLATION` | Policy rule violated | When policy blocks request |
-| `CONFIG_CHANGED` | Configuration updated | When policy is reloaded |
-| `ERROR` | System error | On internal errors |
+| Event Type            | Description           | When Triggered             |
+| --------------------- | --------------------- | -------------------------- |
+| `REQUEST_RECEIVED`    | Tool call received    | Every incoming request     |
+| `REQUEST_ALLOWED`     | Tool call permitted   | After all checks pass      |
+| `REQUEST_BLOCKED`     | Tool call denied      | When any check fails       |
+| `APPROVAL_REQUESTED`  | Human approval needed | When approval rule matches |
+| `APPROVAL_GRANTED`    | Approval given        | When approver approves     |
+| `APPROVAL_DENIED`     | Approval rejected     | When approver denies       |
+| `RATE_LIMIT_EXCEEDED` | Rate limit hit        | When rate limit exceeded   |
+| `POLICY_VIOLATION`    | Policy rule violated  | When policy blocks request |
+| `CONFIG_CHANGED`      | Configuration updated | When policy is reloaded    |
+| `ERROR`               | System error          | On internal errors         |
 
 ## Example Audit Entry
 
@@ -339,6 +343,7 @@ export class SIEMOutput implements AuditOutput {
 ## Testing
 
 ### Unit Tests
+
 ```typescript
 describe('AuditLogger', () => {
   it('should redact sensitive data', async () => {
@@ -346,36 +351,49 @@ describe('AuditLogger', () => {
       output: [{ type: 'stdout' }],
       redaction: {
         enabled: true,
-        patterns: [{ name: 'password', pattern: 'password', replacement: '[REDACTED]' }]
-      }
+        patterns: [{ name: 'password', pattern: 'password', replacement: '[REDACTED]' }],
+      },
     });
-    
+
     const entry = await logger.log({
       type: 'REQUEST_ALLOWED',
       sessionId: 'test',
       toolName: 'test',
       arguments: { password: 'secret123' },
       decision: 'ALLOW',
-      latency: 1
+      latency: 1,
     });
-    
+
     expect(entry.arguments.password).toBe('[REDACTED]');
   });
 
   it('should generate unique event IDs', async () => {
     const logger = new AuditLogger({
-      output: [{ type: 'stdout' }]
+      output: [{ type: 'stdout' }],
     });
-    
-    const entry1 = await logger.log({ type: 'REQUEST_ALLOWED', sessionId: 'test', toolName: 'test', decision: 'ALLOW', latency: 1 });
-    const entry2 = await logger.log({ type: 'REQUEST_ALLOWED', sessionId: 'test', toolName: 'test', decision: 'ALLOW', latency: 1 });
-    
+
+    const entry1 = await logger.log({
+      type: 'REQUEST_ALLOWED',
+      sessionId: 'test',
+      toolName: 'test',
+      decision: 'ALLOW',
+      latency: 1,
+    });
+    const entry2 = await logger.log({
+      type: 'REQUEST_ALLOWED',
+      sessionId: 'test',
+      toolName: 'test',
+      decision: 'ALLOW',
+      latency: 1,
+    });
+
     expect(entry1.eventId).not.toBe(entry2.eventId);
   });
 });
 ```
 
 ## Output
+
 - Comprehensive audit logging
 - Multiple output destinations
 - Sensitive data redaction
@@ -384,6 +402,7 @@ describe('AuditLogger', () => {
 - Structured JSON format
 
 ## Related Skills
+
 - `policy-engine` - Log policy decisions
 - `approval-workflow` - Log approval events
 - `security-review` - Review audit trails

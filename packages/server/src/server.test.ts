@@ -1,7 +1,11 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: white-box tests reach into
 // private members (pipeline, upstreamConnections, …) and read untyped JSON-RPC
 // response objects; `any` is intentional and confined to this test file.
+
+import { once } from 'node:events';
 import { unlinkSync, writeFileSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import {
@@ -297,6 +301,88 @@ describe('MCPProxyServer lifecycle', () => {
   it('stop() handles missing servers gracefully', async () => {
     const server = new MCPProxyServer({ policyPath: testPolicyPath });
     await expect(server.stop()).resolves.toBeUndefined();
+  });
+});
+
+describe('MCPProxyServer HTTP transport', () => {
+  async function startHttp(options: Record<string, unknown> = {}) {
+    const server = new MCPProxyServer({ policyPath: 'unused.yaml' });
+    (server as any).startHttpTransport({
+      transports: {
+        http: { enabled: true, port: 0, bind_host: '127.0.0.1', ...options },
+      },
+    });
+    const listener = (server as any).httpServer;
+    if (!listener.listening) await once(listener, 'listening');
+    const { port } = listener.address() as AddressInfo;
+    return { server, url: `http://127.0.0.1:${port}` };
+  }
+
+  it('requires a token for non-loopback binds', () => {
+    const server = new MCPProxyServer({ policyPath: 'unused.yaml' });
+    expect(() =>
+      (server as any).startHttpTransport({
+        transports: { http: { enabled: true, port: 0, bind_host: '0.0.0.0' } },
+      }),
+    ).toThrow('Non-loopback HTTP transport requires');
+  });
+
+  it('rejects untrusted Host and Origin headers', async () => {
+    const { server, url } = await startHttp();
+    try {
+      const hostStatus = await new Promise<number>((resolve, reject) => {
+        const request = httpRequest(
+          url,
+          { method: 'POST', headers: { Host: 'evil.example' } },
+          (response) => {
+            response.resume();
+            response.on('end', () => resolve(response.statusCode ?? 0));
+          },
+        );
+        request.on('error', reject);
+        request.end();
+      });
+      expect(hostStatus).toBe(403);
+      expect(await fetch(url, { headers: { Origin: 'http://evil.example' } })).toMatchObject({
+        status: 403,
+      });
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it('enforces configured bearer authentication', async () => {
+    process.env.TEST_FIREWALL_HTTP_TOKEN = 'test-secret';
+    const { server, url } = await startHttp({ token_env: 'TEST_FIREWALL_HTTP_TOKEN' });
+    try {
+      const body = JSON.stringify({ jsonrpc: '2.0', method: 'initialize', params: {} });
+      expect((await fetch(url, { method: 'POST', body })).status).toBe(401);
+      expect(
+        (
+          await fetch(url, {
+            method: 'POST',
+            body,
+            headers: { Authorization: 'Bearer test-secret' },
+          })
+        ).status,
+      ).toBe(204);
+    } finally {
+      delete process.env.TEST_FIREWALL_HTTP_TOKEN;
+      await server.stop();
+    }
+  });
+
+  it('rejects oversized bodies before processing them', async () => {
+    const { server, url } = await startHttp();
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        body: 'x'.repeat(10 * 1024 * 1024 + 1),
+      });
+      expect(response.status).toBe(413);
+    } finally {
+      await server.stop();
+    }
   });
 });
 
