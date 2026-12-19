@@ -1,5 +1,20 @@
 # @reaatech/tool-use-firewall-server
 
+## 0.3.0
+
+### Minor Changes
+
+- [#70](https://github.com/reaatech/tool-use-firewall/pull/70) [`058beb3`](https://github.com/reaatech/tool-use-firewall/commit/058beb367061ed4eff604c5a2e9003f2e40eb06c) Thanks [@reaatech](https://github.com/reaatech)! - Modernize the firewall toolchain and OIDC release workflow. Secure the optional HTTP transport with authenticated non-loopback binds, Host and Origin validation, request throttling, and streaming body-size enforcement.
+
+### Patch Changes
+
+- Updated dependencies [[`058beb3`](https://github.com/reaatech/tool-use-firewall/commit/058beb367061ed4eff604c5a2e9003f2e40eb06c)]:
+  - @reaatech/tool-use-firewall-approvals@0.3.0
+  - @reaatech/tool-use-firewall-audit@0.3.0
+  - @reaatech/tool-use-firewall-config@0.3.0
+  - @reaatech/tool-use-firewall-core@0.3.0
+  - @reaatech/tool-use-firewall-policies@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
