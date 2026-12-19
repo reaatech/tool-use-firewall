@@ -8,31 +8,32 @@ updates:
       time: "09:00"
       timezone: "America/Chicago"
     versioning-strategy: increase
-    allow:
-      - dependency-type: "direct"
-        update-types:
-          - "version-update:semver-major"
-          - "version-update:semver-patch"
-    groups:
-      production-deps:
-        dependency-type: "production"
-        update-types:
-          - "major"
-          - "patch"
-      development-deps:
-        dependency-type: "development"
-        update-types:
-          - "major"
-          - "patch"
-    labels:
-      - "dependencies"
-      - "dependabot"
     commit-message:
       prefix: "chore(deps)"
-      prefix-development: "chore(dev-deps)"
+      prefix-development: "chore(deps-dev)"
       include: "scope"
-    open-pull-requests-limit: 10
-    rebase-strategy: "auto"
+    groups:
+      patch-updates:
+        applies-to: version-updates
+        update-types:
+          - "patch"
+        patterns:
+          - "*"
+      minor-updates:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+        patterns:
+          - "*"
+      major-updates:
+        applies-to: version-updates
+        update-types:
+          - "major"
+        patterns:
+          - "*"
+    labels:
+      - "dependencies"
+    open-pull-requests-limit: 15
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -41,10 +42,28 @@ updates:
       day: "monday"
       time: "09:00"
       timezone: "America/Chicago"
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    groups:
+      ci-patch-updates:
+        applies-to: version-updates
+        update-types:
+          - "patch"
+        patterns:
+          - "*"
+      ci-minor-updates:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+        patterns:
+          - "*"
+      ci-major-updates:
+        applies-to: version-updates
+        update-types:
+          - "major"
+        patterns:
+          - "*"
     labels:
       - "dependencies"
-      - "github-actions"
-      - "dependabot"
-    commit-message:
-      prefix: "ci(actions)"
-      include: "scope"
+      - "ci"

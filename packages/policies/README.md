@@ -32,8 +32,8 @@ pnpm add @reaatech/tool-use-firewall-policies
 ## Quick Start
 
 ```typescript
-import { PolicyEngine, RateLimiter, TokenBucket } from "@reaatech/tool-use-firewall-policies";
-import { createRequestContext } from "@reaatech/tool-use-firewall-core";
+import { PolicyEngine, RateLimiter, TokenBucket } from '@reaatech/tool-use-firewall-policies';
+import { createRequestContext } from '@reaatech/tool-use-firewall-core';
 
 // Rate limiting
 const limiter = new RateLimiter({
@@ -41,7 +41,10 @@ const limiter = new RateLimiter({
 });
 
 const ctx = createRequestContext({
-  requestId: "1", sessionId: "s1", method: "tools/call", toolName: "db_query",
+  requestId: '1',
+  sessionId: 's1',
+  method: 'tools/call',
+  toolName: 'db_query',
 });
 
 // Returns { action: "CONTINUE" } or throws RateLimitError
@@ -49,9 +52,9 @@ const result = await limiter.execute(ctx);
 
 // Policy evaluation
 const engine = new PolicyEngine({
-  rules: [{ id: "r1", type: "block", tools: ["dangerous_tool"], priority: 10 }],
-  settings: { default_action: "allow", audit_level: "full", read_only: false },
-  version: "1.0",
+  rules: [{ id: 'r1', type: 'block', tools: ['dangerous_tool'], priority: 10 }],
+  settings: { default_action: 'allow', audit_level: 'full', read_only: false },
+  version: '1.0',
 });
 
 const evalResult = await engine.evaluate(ctx);
@@ -60,21 +63,21 @@ const evalResult = await engine.evaluate(ctx);
 
 ## Exports
 
-| Export | Description |
-|--------|-------------|
-| `PolicyEngine` | Rule evaluation engine: evaluates config rules against request context |
-| `EvaluationResult` | `{ action, rule?, reason? }` |
-| `RateLimiter` | Middleware: global, per-tool, per-session token bucket rate limiting |
-| `TokenBucket` | Core token bucket algorithm (used internally, also exported for custom use) |
-| `CostTracker` | Middleware: session budget enforcement with tool-level costs |
-| `ArgumentValidator` | Middleware: schema and regex validation of tool arguments |
-| `SQLValidator` | Comprehensive SQL query validation (blocked patterns, injection, WHERE) |
-| `SQLValidationResult` / `SQLValidationConfig` | SQL validator types |
-| `SchemaValidator` | Middleware: validates arguments against the upstream's advertised JSON `inputSchema` |
-| `SecretScanner` | Middleware: blocks tool calls whose arguments contain secrets |
-| `AnomalyDetector` | Middleware: flags calls that deviate from a session's behavioral baseline |
-| `ReadOnlyCheck` | Middleware: blocks write operations when read-only mode is enabled |
-| `ValidatorFn` / `ValidationResult` | Argument validator function types |
+| Export                                        | Description                                                                          |
+| --------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `PolicyEngine`                                | Rule evaluation engine: evaluates config rules against request context               |
+| `EvaluationResult`                            | `{ action, rule?, reason? }`                                                         |
+| `RateLimiter`                                 | Middleware: global, per-tool, per-session token bucket rate limiting                 |
+| `TokenBucket`                                 | Core token bucket algorithm (used internally, also exported for custom use)          |
+| `CostTracker`                                 | Middleware: session budget enforcement with tool-level costs                         |
+| `ArgumentValidator`                           | Middleware: schema and regex validation of tool arguments                            |
+| `SQLValidator`                                | Comprehensive SQL query validation (blocked patterns, injection, WHERE)              |
+| `SQLValidationResult` / `SQLValidationConfig` | SQL validator types                                                                  |
+| `SchemaValidator`                             | Middleware: validates arguments against the upstream's advertised JSON `inputSchema` |
+| `SecretScanner`                               | Middleware: blocks tool calls whose arguments contain secrets                        |
+| `AnomalyDetector`                             | Middleware: flags calls that deviate from a session's behavioral baseline            |
+| `ReadOnlyCheck`                               | Middleware: blocks write operations when read-only mode is enabled                   |
+| `ValidatorFn` / `ValidationResult`            | Argument validator function types                                                    |
 
 ## License
 

@@ -51,23 +51,27 @@ pnpm typecheck
 ## Core Principles
 
 ### 1. Security First
+
 - Every line of code must be security-conscious
 - Never bypass validation or policy checks
 - Assume all inputs are potentially malicious
 - Follow the principle of least privilege
 
 ### 2. Quality Standards
+
 - Maintain ≥90% test coverage
 - Use strict TypeScript (`strict: true`)
 - No `any` types — Biome is configured to error on `any`. Use `unknown` + narrowing instead.
 - All public APIs must have JSDoc documentation
 
 ### 3. Performance Awareness
+
 - Target <10ms latency for policy evaluation
 - Minimize memory footprint
 - Profile before optimizing
 
 ### Memory Management
+
 All stateful components (rate limiters, approval queues, cost trackers, caches) must implement bounded storage with TTL or capacity-based eviction. Unbounded `Map` usage is a security vulnerability (DoS via memory exhaustion). See [ARCHITECTURE.md](./ARCHITECTURE.md) Resource Management section for patterns.
 
 ## Coding Conventions
@@ -96,15 +100,15 @@ All stateful components (rate limiters, approval queues, cost trackers, caches) 
 
 Skills in `skills/` provide specialized instructions:
 
-| Skill | Description |
-|-------|-------------|
-| `policy-engine` | Implement and configure policy rules |
-| `rate-limiter` | Configure and manage rate limiting |
-| `sql-validator` | SQL injection prevention and validation |
-| `audit-logger` | Configure audit logging and compliance |
-| `approval-workflow` | Set up human-in-the-loop approvals |
-| `testing` | Write and run tests |
-| `security-review` | Security-focused code review |
+| Skill               | Description                             |
+| ------------------- | --------------------------------------- |
+| `policy-engine`     | Implement and configure policy rules    |
+| `rate-limiter`      | Configure and manage rate limiting      |
+| `sql-validator`     | SQL injection prevention and validation |
+| `audit-logger`      | Configure audit logging and compliance  |
+| `approval-workflow` | Set up human-in-the-loop approvals      |
+| `testing`           | Write and run tests                     |
+| `security-review`   | Security-focused code review            |
 
 ## Resources
 

@@ -1,9 +1,11 @@
 # Skill: Testing
 
 ## Description
+
 Write and run tests for the tool-use-firewall project. This skill covers unit testing, integration testing, security testing, and performance testing with a focus on maintaining ≥90% code coverage.
 
 ## When to Use
+
 - Writing tests for new features
 - Adding tests for bug fixes
 - Running the test suite before commits
@@ -11,6 +13,7 @@ Write and run tests for the tool-use-firewall project. This skill covers unit te
 - Performing security-focused testing
 
 ## Capabilities
+
 - Unit test implementation with Vitest
 - Integration testing for MCP proxy
 - Security testing for validation rules
@@ -53,6 +56,7 @@ export default defineConfig({
 ## Unit Testing
 
 ### Basic Unit Test Structure
+
 ```typescript
 // src/policies/sql-validator.test.ts
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -127,13 +131,15 @@ describe('SQLValidator', () => {
 
   describe('injection_detection', () => {
     it('should detect UNION SELECT injection', () => {
-      const result = validator.validate('SELECT * FROM users WHERE id = 1 UNION SELECT * FROM passwords');
+      const result = validator.validate(
+        'SELECT * FROM users WHERE id = 1 UNION SELECT * FROM passwords',
+      );
       expect(result.valid).toBe(false);
       expect(result.reason).toBe('UNION SELECT not allowed');
     });
 
     it('should detect UNION ALL SELECT injection', () => {
-      const result = validator.validate("SELECT * FROM users UNION ALL SELECT * FROM passwords");
+      const result = validator.validate('SELECT * FROM users UNION ALL SELECT * FROM passwords');
       expect(result.valid).toBe(false);
     });
   });
@@ -154,6 +160,7 @@ describe('SQLValidator', () => {
 ```
 
 ### Testing Rate Limiter
+
 ```typescript
 // src/policies/rate-limiter.test.ts
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -170,7 +177,7 @@ describe('TokenBucket', () => {
 
   it('should allow requests within capacity', () => {
     const bucket = new TokenBucket(10, 1); // 10 tokens, 1 token/ms
-    
+
     expect(bucket.consume(5)).toBe(true);
     expect(bucket.consume(5)).toBe(true);
     expect(bucket.consume(1)).toBe(false); // No tokens left
@@ -179,18 +186,18 @@ describe('TokenBucket', () => {
   it('should refill tokens over time', () => {
     const bucket = new TokenBucket(10, 0.1); // 10 tokens, 0.1 token/ms
     bucket.consume(10); // Empty the bucket
-    
+
     vi.advanceTimersByTime(100); // Wait 100ms
-    
+
     expect(bucket.consume(10)).toBe(true); // Should have ~10 tokens
   });
 
   it('should not exceed capacity when refilling', () => {
     const bucket = new TokenBucket(10, 1); // 10 tokens, 1 token/ms
     bucket.consume(5); // 5 tokens left
-    
+
     vi.advanceTimersByTime(1000); // Wait 1000ms (would add 1000 tokens)
-    
+
     expect(bucket.consume(10)).toBe(true); // But max is 10
     expect(bucket.consume(1)).toBe(false); // Only 10 tokens max
   });
@@ -198,13 +205,14 @@ describe('TokenBucket', () => {
   it('should calculate correct wait time', () => {
     const bucket = new TokenBucket(10, 0.1); // 10 tokens, 0.1 token/ms
     bucket.consume(10); // Empty the bucket
-    
+
     expect(bucket.getWaitTime(5)).toBe(50); // Need 50ms for 5 tokens
   });
 });
 ```
 
 ### Testing Policy Engine
+
 ```typescript
 // src/policies/policy-engine.test.ts
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -224,18 +232,14 @@ describe('PolicyEngine', () => {
           id: 'block_drop',
           type: 'block',
           tools: ['database_execute'],
-          conditions: [
-            { argument: 'query', pattern: 'DROP', flags: 'i' }
-          ],
+          conditions: [{ argument: 'query', pattern: 'DROP', flags: 'i' }],
           priority: 100,
         },
         {
           id: 'allow_select',
           type: 'allow',
           tools: ['database_execute'],
-          conditions: [
-            { argument: 'query', pattern: '^SELECT', flags: 'i' }
-          ],
+          conditions: [{ argument: 'query', pattern: '^SELECT', flags: 'i' }],
           priority: 90,
         },
       ],
@@ -278,6 +282,7 @@ describe('PolicyEngine', () => {
 ## Integration Testing
 
 ### MCP Proxy Integration Test
+
 ```typescript
 // tests/integration/proxy.test.ts
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -319,21 +324,23 @@ describe('MCP Proxy Integration', () => {
       firewall.callTool({
         name: 'database_execute',
         arguments: { query: 'DROP TABLE users' },
-      })
+      }),
     ).rejects.toThrow('DROP TABLE is not allowed');
   });
 
   it('should enforce rate limits', async () => {
-    const calls = Array(100).fill(null).map(() =>
-      firewall.callTool({
-        name: 'database_execute',
-        arguments: { query: 'SELECT 1' },
-      })
-    );
+    const calls = Array(100)
+      .fill(null)
+      .map(() =>
+        firewall.callTool({
+          name: 'database_execute',
+          arguments: { query: 'SELECT 1' },
+        }),
+      );
 
     const results = await Promise.allSettled(calls);
-    const rejected = results.filter(r => r.status === 'rejected');
-    
+    const rejected = results.filter((r) => r.status === 'rejected');
+
     expect(rejected.length).toBeGreaterThan(0);
   });
 });
@@ -342,6 +349,7 @@ describe('MCP Proxy Integration', () => {
 ## Security Testing
 
 ### SQL Injection Bypass Tests
+
 ```typescript
 // tests/security/sql-injection.test.ts
 import { describe, it, expect } from 'vitest';
@@ -369,7 +377,7 @@ describe('SQL Injection Bypass Prevention', () => {
     });
 
     it('should detect double dash injection', () => {
-      const result = validator.validate("SELECT * FROM users WHERE id = 1; -- DROP TABLE users");
+      const result = validator.validate('SELECT * FROM users WHERE id = 1; -- DROP TABLE users');
       expect(result.valid).toBe(false);
     });
   });
@@ -391,6 +399,7 @@ describe('SQL Injection Bypass Prevention', () => {
 ## Performance Testing
 
 ### Latency Benchmark
+
 ```typescript
 // tests/performance/latency.test.ts
 import { describe, it, expect } from 'vitest';
@@ -429,14 +438,16 @@ describe('Performance Benchmarks', () => {
 
   it('should handle 1000 requests per second', async () => {
     const engine = new PolicyEngine(simplePolicy);
-    const requests = Array(1000).fill(null).map((_, i) => ({
-      sessionId: `session-${i}`,
-      toolName: 'database_execute',
-      arguments: { query: 'SELECT 1' },
-    }));
+    const requests = Array(1000)
+      .fill(null)
+      .map((_, i) => ({
+        sessionId: `session-${i}`,
+        toolName: 'database_execute',
+        arguments: { query: 'SELECT 1' },
+      }));
 
     const start = performance.now();
-    await Promise.all(requests.map(r => engine.evaluate(r)));
+    await Promise.all(requests.map((r) => engine.evaluate(r)));
     const elapsed = performance.now() - start;
 
     // Should complete in under 1 second (1000 req/s)
@@ -448,26 +459,31 @@ describe('Performance Benchmarks', () => {
 ## Running Tests
 
 ### Run All Tests
+
 ```bash
 pnpm test
 ```
 
 ### Run with Coverage
+
 ```bash
 pnpm test:coverage
 ```
 
 ### Run Specific Test File
+
 ```bash
 pnpm test src/policies/sql-validator.test.ts
 ```
 
 ### Run Tests in Watch Mode
+
 ```bash
 pnpm test:watch
 ```
 
 ### Check Coverage Report
+
 ```bash
 pnpm test:coverage
 open coverage/index.html
@@ -476,6 +492,7 @@ open coverage/index.html
 ## Test Fixtures
 
 ### Mock MCP Server
+
 ```typescript
 // tests/fixtures/mock-mcp-server.ts
 export class MockMCPServer {
@@ -506,6 +523,7 @@ export class MockMCPServer {
 ```
 
 ## Output
+
 - Comprehensive test suite with ≥90% coverage
 - Unit tests for all components
 - Integration tests for MCP proxy
@@ -514,6 +532,7 @@ export class MockMCPServer {
 - Test fixtures and mocks
 
 ## Related Skills
+
 - `project-setup` - Initial test configuration
 - `security-review` - Security-focused test cases
 - `policy-engine` - Test policy evaluation

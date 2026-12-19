@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { watch } from 'node:fs';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:http';
@@ -37,6 +37,7 @@ import {
   ReadOnlyCheck,
   SchemaValidator,
   SecretScanner,
+  TokenBucket,
 } from '@reaatech/tool-use-firewall-policies';
 import { z } from 'zod';
 import { InterceptorPipeline } from './interceptor.js';
@@ -44,6 +45,27 @@ import { InterceptorPipeline } from './interceptor.js';
 const MAX_SESSION_ID_LENGTH = 128;
 const MAX_PENDING_RESPONSES = 10000;
 const MAX_MESSAGE_SIZE_BYTES = 10 * 1024 * 1024;
+
+function normalizeHostname(value: string): string {
+  const hostname = value.toLowerCase();
+  return hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname;
+}
+
+function requestHostname(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    return normalizeHostname(new URL(`http://${value}`).hostname);
+  } catch {
+    return undefined;
+  }
+}
+
+function validBearerToken(header: string | undefined, expectedToken: string): boolean {
+  const token = header?.startsWith('Bearer ') ? header.slice(7) : '';
+  const expected = Buffer.from(expectedToken, 'utf8');
+  const actual = Buffer.from(token, 'utf8');
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
 
 const jsonRpcMessageSchema = z.object({
   jsonrpc: z.literal('2.0').optional(),
@@ -336,16 +358,72 @@ export class MCPProxyServer {
 
   private startHttpTransport(config: PolicyConfig): void {
     if (!config.transports?.http?.enabled) return;
-    const port = config.transports.http.port ?? 3000;
-    const host = config.transports.http.bind_host ?? '127.0.0.1';
+    const httpConfig = config.transports.http;
+    const port = httpConfig.port ?? 3000;
+    const host = httpConfig.bind_host ?? '127.0.0.1';
+    const tokenEnv = httpConfig.token_env;
+    const apiKey = tokenEnv ? process.env[tokenEnv] : undefined;
+    if (tokenEnv && !apiKey) {
+      throw new Error(`HTTP transport token env var \`${tokenEnv}\` is not set`);
+    }
+    if (!['127.0.0.1', 'localhost', '::1'].includes(host) && !apiKey) {
+      throw new Error('Non-loopback HTTP transport requires `transports.http.token_env`');
+    }
+    const allowedHosts = new Set(
+      ['127.0.0.1', 'localhost', '::1', host, ...(httpConfig.allowed_hosts ?? [])].map(
+        normalizeHostname,
+      ),
+    );
+    const limiter = new TokenBucket(120, 120 / 60000);
 
     this.httpServer = createServer(async (req, res) => {
+      if (!limiter.consume()) {
+        res.writeHead(429, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Too many requests' }));
+        return;
+      }
+      const hostname = requestHostname(req.headers.host);
+      if (!hostname || !allowedHosts.has(hostname)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden Host header' }));
+        return;
+      }
+      if (req.headers.origin) {
+        try {
+          if (!allowedHosts.has(normalizeHostname(new URL(req.headers.origin).hostname))) {
+            throw new Error('Untrusted origin');
+          }
+        } catch {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Forbidden Origin header' }));
+          return;
+        }
+      }
+
       if (req.method === 'POST') {
+        if (apiKey && !validBearerToken(req.headers.authorization, apiKey)) {
+          res.writeHead(401, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Unauthorized' }));
+          return;
+        }
         let body = '';
-        req.on('data', (chunk) => {
-          body += chunk.toString();
+        let bodySize = 0;
+        let tooLarge = false;
+        req.on('data', (chunk: Buffer | string) => {
+          bodySize += Buffer.byteLength(chunk);
+          if (bodySize > MAX_MESSAGE_SIZE_BYTES) {
+            tooLarge = true;
+            body = '';
+          } else if (!tooLarge) {
+            body += chunk.toString();
+          }
         });
         req.on('end', async () => {
+          if (tooLarge) {
+            res.writeHead(413, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Message too large' }));
+            return;
+          }
           try {
             const line = body.trim();
             const response = await this.processFrame(line);

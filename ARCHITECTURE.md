@@ -34,18 +34,18 @@ Every incoming request is wrapped in a `RequestContext` that flows through the e
 // packages/core/src/types.ts
 export interface RequestContext {
   // Request identity
-  requestId: string;        // UUID for this specific request
-  sessionId: string;        // Agent session identifier
-  agentId?: string;         // Optional agent identifier
+  requestId: string; // UUID for this specific request
+  sessionId: string; // Agent session identifier
+  agentId?: string; // Optional agent identifier
 
   // MCP protocol info
-  method: string;           // e.g., "tools/call", "tools/list"
-  toolName?: string;        // Present for tools/call
-  arguments?: Record<string, unknown>;  // Present for tools/call
-  resourceUri?: string;     // Present for resources/read
+  method: string; // e.g., "tools/call", "tools/list"
+  toolName?: string; // Present for tools/call
+  arguments?: Record<string, unknown>; // Present for tools/call
+  resourceUri?: string; // Present for resources/read
 
   // Timing
-  receivedAt: number;       // Date.now() when request arrived
+  receivedAt: number; // Date.now() when request arrived
 
   // Mutable state during pipeline execution
   metadata: Map<string, unknown>;
@@ -64,8 +64,12 @@ The transport layer handles communication with both the AI agent (downstream) an
 child process and proxies JSON-RPC over stdin/stdout (see
 `packages/server/src/server.ts`). An optional HTTP transport accepts JSON-RPC
 over POST and exposes a `/health` endpoint; WebSocket/SSE remain on the roadmap.
+HTTP binds to loopback by default. Non-loopback binds require a bearer token through
+`transports.http.token_env`; Host/Origin allowlisting, request throttling, and a
+10 MB streaming body limit protect both local and remote deployments.
 
 #### Supported Transports
+
 - **Stdio** (implemented): Spawns the upstream MCP server as a child process and
   proxies JSON-RPC messages over stdin/stdout.
 - **HTTP** (implemented): Enable via `transports.http` in the policy; accepts
@@ -76,18 +80,18 @@ over POST and exposes a `/health` endpoint; WebSocket/SSE remain on the roadmap.
 
 The firewall is a full MCP protocol proxy. It does not merely proxy `tools/call`; it must handle the complete MCP lifecycle:
 
-| MCP Method | Proxy Behavior |
-|------------|----------------|
-| `initialize` | Pass through with capability negotiation |
-| `tools/list` | Pass through; cache tool schema for validation context |
-| `tools/call` | **Intercept** — run full interceptor pipeline (also intercepted per-element inside JSON-RPC batches) |
-| `resources/list` | Pass through (optionally filter by policy) |
-| `resources/read` | Pass through (optionally validate URI patterns) |
-| `resources/subscribe` | Pass through |
-| `prompts/list` | Pass through |
-| `prompts/get` | Pass through |
-| `sampling/createMessage` | Pass through (or block if disallowed) |
-| `notifications/*` | Pass through bidirectionally |
+| MCP Method               | Proxy Behavior                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `initialize`             | Pass through with capability negotiation                                                             |
+| `tools/list`             | Pass through; cache tool schema for validation context                                               |
+| `tools/call`             | **Intercept** — run full interceptor pipeline (also intercepted per-element inside JSON-RPC batches) |
+| `resources/list`         | Pass through (optionally filter by policy)                                                           |
+| `resources/read`         | Pass through (optionally validate URI patterns)                                                      |
+| `resources/subscribe`    | Pass through                                                                                         |
+| `prompts/list`           | Pass through                                                                                         |
+| `prompts/get`            | Pass through                                                                                         |
+| `sampling/createMessage` | Pass through (or block if disallowed)                                                                |
+| `notifications/*`        | Pass through bidirectionally                                                                         |
 
 The `tools/list` response is cached so the firewall knows available tool names and schemas for validation and logging. All other methods are passed through transparently, though future phases may add URI validation for resources.
 
@@ -97,7 +101,7 @@ export class MCPProxyServer {
   async start(): Promise<void> {
     this.policyConfig = loadPolicyConfig(this.options.policyPath);
     this.buildPipeline(this.policyConfig);
-    this.startPolicyWatcher();      // hot-reload on policy file changes
+    this.startPolicyWatcher(); // hot-reload on policy file changes
     this.startApprovalServer(this.policyConfig);
     await this.startUpstreams(this.policyConfig); // one or more upstreams
     this.startMetricsServer(this.policyConfig);
@@ -152,7 +156,7 @@ Each middleware can return `CONTINUE`, `BLOCK`, or `APPROVAL_REQUIRED`. On `BLOC
 // packages/server/src/interceptor.ts
 export class InterceptorPipeline {
   private middlewares: Middleware[] = [];
-  
+
   async process(context: RequestContext): Promise<InterceptorResponse> {
     const accumulated: Record<string, unknown> = {};
     for (const middleware of this.middlewares) {
@@ -162,7 +166,12 @@ export class InterceptorPipeline {
         return { allowed: false, action: 'BLOCK', reason: result.reason, metadata: accumulated };
       }
       if (result.action === 'APPROVAL_REQUIRED') {
-        return { allowed: false, action: 'APPROVAL_REQUIRED', reason: result.reason, metadata: accumulated };
+        return {
+          allowed: false,
+          action: 'APPROVAL_REQUIRED',
+          reason: result.reason,
+          metadata: accumulated,
+        };
       }
     }
     return { allowed: true, action: 'CONTINUE', metadata: accumulated };
@@ -182,13 +191,13 @@ export class PolicyEngine {
 
   constructor(config: PolicyConfig) {
     this.rules = [...config.rules].sort((a, b) => b.priority - a.priority);
-    this.defaultAction = config.settings?.default_action?.toUpperCase() === 'ALLOW'
-      ? 'ALLOW' : 'BLOCK';
+    this.defaultAction =
+      config.settings?.default_action?.toUpperCase() === 'ALLOW' ? 'ALLOW' : 'BLOCK';
   }
 
   async evaluate(context: RequestContext): Promise<EvaluationResult> {
     const applicableRules = this.getApplicableRules(context);
-    
+
     for (const rule of applicableRules) {
       const matches = await this.evaluateConditions(rule.conditions, context);
       if (matches) {
@@ -199,7 +208,7 @@ export class PolicyEngine {
         };
       }
     }
-    
+
     return { action: this.defaultAction };
   }
 }
@@ -213,17 +222,17 @@ Token bucket algorithm implementation for rate limiting.
 // packages/policies/src/rate-limit.ts
 export class TokenBucketRateLimiter {
   private buckets: Map<string, TokenBucket> = new Map();
-  
+
   async checkLimit(key: string, cost: number = 1): Promise<RateLimitResult> {
     let bucket = this.buckets.get(key);
     if (!bucket) {
       bucket = new TokenBucket({
         capacity: this.config.capacity,
-        refillRate: this.config.refillRate
+        refillRate: this.config.refillRate,
       });
       this.buckets.set(key, bucket);
     }
-    
+
     return bucket.consume(cost);
   }
 }
@@ -237,15 +246,15 @@ Tracks and enforces cost budgets per session.
 // packages/policies/src/cost-tracker.ts
 export class CostTracker {
   private sessions: Map<string, SessionCost> = new Map();
-  
+
   async trackCost(sessionId: string, toolName: string, args: unknown): Promise<CostEstimate> {
     const estimate = await this.estimateCost(toolName, args);
     const session = this.getOrCreateSession(sessionId);
-    
+
     if (session.totalCost + estimate.cost > session.budget) {
       return { ...estimate, approved: false, reason: 'BUDGET_EXCEEDED' };
     }
-    
+
     session.totalCost += estimate.cost;
     return { ...estimate, approved: true };
   }
@@ -260,23 +269,23 @@ Validates tool arguments against security rules.
 // packages/policies/src/validator.ts
 export class ArgumentValidator {
   private validators: Map<string, ValidatorFn> = new Map();
-  
+
   constructor() {
     this.registerDefaultValidators();
   }
-  
+
   private registerDefaultValidators() {
     // SQL injection prevention
     this.validators.set('sql_safe', (value: string) => {
       const dangerousPatterns = [
         /DROP\s+TABLE/i,
-        /DELETE\s+FROM\s+\w+\s*;$/i,  // DELETE without WHERE
+        /DELETE\s+FROM\s+\w+\s*;$/i, // DELETE without WHERE
         /TRUNCATE/i,
         /;\s*DROP/i,
         /UNION\s+SELECT/i,
         /OR\s+1\s*=\s*1/i,
       ];
-      
+
       for (const pattern of dangerousPatterns) {
         if (pattern.test(value)) {
           return { valid: false, reason: `Blocked by pattern: ${pattern.source}` };
@@ -284,7 +293,7 @@ export class ArgumentValidator {
       }
       return { valid: true };
     });
-    
+
     // Command injection prevention
     this.validators.set('shell_safe', (value: string) => {
       const dangerousChars = [';', '&&', '||', '|', '`', '$(', '${'];
@@ -296,8 +305,12 @@ export class ArgumentValidator {
       return { valid: true };
     });
   }
-  
-  async validate(toolName: string, args: Record<string, unknown>, rules: ValidationRule[]): Promise<ValidationResult> {
+
+  async validate(
+    toolName: string,
+    args: Record<string, unknown>,
+    rules: ValidationRule[],
+  ): Promise<ValidationResult> {
     for (const rule of rules) {
       if (this.matchesTool(toolName, rule.tools)) {
         const value = this.extractArgValue(args, rule.argument);
@@ -321,7 +334,7 @@ for the full implementation; the snippet below is illustrative.
 // See packages/approvals/src/workflow.ts
 export class ApprovalWorkflow {
   private pendingApprovals: Map<string, PendingApproval> = new Map();
-  
+
   // Returns approvalId (does not throw — approval is async)
   async requestApproval(context: RequestContext): Promise<string> {
     const approvalId = generateUUID();
@@ -333,25 +346,25 @@ export class ApprovalWorkflow {
       status: 'PENDING',
       approvers: this.determineApprovers(context),
     };
-    
+
     this.pendingApprovals.set(approvalId, pending);
     await this.notifyApprovers(pending);
     return approvalId;
   }
-  
+
   async approve(approvalId: string, approverId: string, comment?: string): Promise<boolean> {
     const pending = this.pendingApprovals.get(approvalId);
     if (!pending || pending.status !== 'PENDING') {
       return false;
     }
-    
+
     pending.approvals.push({ approverId, comment, timestamp: Date.now() });
-    
+
     if (this.isFullyApproved(pending)) {
       pending.status = 'APPROVED';
       return true;
     }
-    
+
     return false;
   }
 }
@@ -381,13 +394,13 @@ export class AuditLogger {
       latency: event.latency,
       metadata: event.metadata,
     };
-    
+
     // Write to structured log
     this.logger.info(entry, 'audit_event');
-    
+
     // Write to persistent storage
     await this.storage.write(entry);
-    
+
     // Send to SIEM if configured
     if (this.siem) {
       await this.siem.send(entry);
@@ -490,9 +503,9 @@ version: "1.0"
 # Global settings
 settings:
   read_only: false
-  default_action: "BLOCK"  # BLOCK or ALLOW
-  audit_level: "FULL"      # NONE, SUMMARY, FULL
-  
+  default_action: "BLOCK" # BLOCK or ALLOW
+  audit_level: "FULL" # NONE, SUMMARY, FULL
+
 # Rate limiting
 rate_limits:
   global:
@@ -506,12 +519,12 @@ rate_limits:
 
 # Cost management
 cost:
-  session_budget: 100.00  # USD
+  session_budget: 100.00 # USD
   tool_costs:
     "database_execute": 1.00
     "file_write": 0.10
     "api_call": 0.05
-  budget_action: "BLOCK"  # BLOCK or WARN
+  budget_action: "BLOCK" # BLOCK or WARN
 
 # Validation rules
 validation:
@@ -525,12 +538,12 @@ validation:
           flags: "i"
           message: "DROP TABLE is not allowed"
         - pattern: "DELETE\\s+FROM\\s+\\w+\\s*$"
-          flags: "i"  
+          flags: "i"
           message: "DELETE without WHERE clause is not allowed"
         - pattern: "TRUNCATE"
           flags: "i"
           message: "TRUNCATE is not allowed"
-    
+
     - id: "shell_safe"
       tools: ["shell_exec"]
       argument: "command"
@@ -551,11 +564,11 @@ approvals:
       conditions:
         - argument: "path"
           matches: "^/etc/|^/var/|^/usr/"
-  
+
   approvers:
     - type: "webhook"
       url: "https://approval-system.company.com/approve"
-      timeout_ms: 300000  # 5 minutes
+      timeout_ms: 300000 # 5 minutes
     - type: "slack"
       channel: "#security-approvals"
 
@@ -577,15 +590,15 @@ audit:
     - type: "siem"
       endpoint: "https://siem.company.com/api/events"
       api_key_env: "SIEM_API_KEY"
-  
+
   redaction:
     patterns:
       - "password"
       - "secret"
       - "token"
       - "api_key"
-      - "\\d{3}-\\d{2}-\\d{4}"  # SSN
-      - "\\d{16}"                # Credit card
+      - "\\d{3}-\\d{2}-\\d{4}" # SSN
+      - "\\d{16}" # Credit card
 ```
 
 ---
@@ -593,26 +606,31 @@ audit:
 ## Security Considerations
 
 ### 1. Input Sanitization
+
 - All arguments are validated before forwarding
 - SQL injection patterns are blocked at the regex level
 - Command injection vectors are eliminated
 
 ### 2. Principle of Least Privilege
+
 - Default deny policy
 - Explicit allow rules required for dangerous operations
 - Human approval for high-risk actions
 
 ### 3. Defense in Depth
+
 - Multiple validation layers
 - Rate limiting prevents abuse
 - Cost tracking prevents runaway operations
 
 ### 4. Audit and Accountability
+
 - Every action is logged with full context
 - Tamper-evident logs (optional hash chaining)
 - Complete request/response capture
 
 ### 5. Fail Secure
+
 - On configuration error → deny all
 - On validation error → deny
 - On upstream error → log and deny
@@ -622,14 +640,16 @@ audit:
 ## Performance Considerations
 
 ### Latency Targets
-| Operation | Target Latency |
-|-----------|----------------|
-| Pass-through (no rules) | < 5ms |
-| Single rule evaluation | < 1ms |
-| Full pipeline (all rules) | < 10ms |
-| Approval workflow | < 100ms (async) |
+
+| Operation                 | Target Latency  |
+| ------------------------- | --------------- |
+| Pass-through (no rules)   | < 5ms           |
+| Single rule evaluation    | < 1ms           |
+| Full pipeline (all rules) | < 10ms          |
+| Approval workflow         | < 100ms (async) |
 
 ### Optimization Strategies
+
 1. **Rule Caching**: Compile and cache regex patterns
 2. **Parallel Evaluation**: Evaluate independent rules concurrently
 3. **Connection Pooling**: Reuse upstream connections
@@ -737,15 +757,15 @@ GET  /api/v1/audit/export?format=json&startDate=xxx&endDate=xxx
 
 ### Error Categories
 
-| Category | HTTP Status | Description |
-|----------|-------------|-------------|
-| Validation Error | 400 | Request failed validation |
-| Rate Limited | 429 | Rate limit exceeded |
-| Budget Exceeded | 402 | Cost budget exceeded |
-| Approval Required | 403 | Human approval needed |
-| Policy Blocked | 403 | Blocked by policy rule |
-| Internal Error | 500 | Firewall internal error |
-| Upstream Error | 502 | Upstream server error |
+| Category          | HTTP Status | Description               |
+| ----------------- | ----------- | ------------------------- |
+| Validation Error  | 400         | Request failed validation |
+| Rate Limited      | 429         | Rate limit exceeded       |
+| Budget Exceeded   | 402         | Cost budget exceeded      |
+| Approval Required | 403         | Human approval needed     |
+| Policy Blocked    | 403         | Blocked by policy rule    |
+| Internal Error    | 500         | Firewall internal error   |
+| Upstream Error    | 502         | Upstream server error     |
 
 ### Error Response Format
 
@@ -834,37 +854,41 @@ class PeriodicCleaner {
 
 ### Components Requiring Eviction
 
-| Component | State Store | Eviction Strategy |
-|-----------|-------------|-------------------|
-| Rate Limiter | `sessionLimiters` Map | TTL + capacity limit |
-| Approval Workflow | `pendingApprovals` Map | FIFO capacity limit + timeout |
-| Cost Tracker | `sessions` Map | TTL + capacity limit |
-| Token Bucket | In-memory tokens | N/A (bounded by number of buckets) |
-| Audit Logger | SIEM batch queue | Flush on size + periodic flush |
+| Component         | State Store            | Eviction Strategy                  |
+| ----------------- | ---------------------- | ---------------------------------- |
+| Rate Limiter      | `sessionLimiters` Map  | TTL + capacity limit               |
+| Approval Workflow | `pendingApprovals` Map | FIFO capacity limit + timeout      |
+| Cost Tracker      | `sessions` Map         | TTL + capacity limit               |
+| Token Bucket      | In-memory tokens       | N/A (bounded by number of buckets) |
+| Audit Logger      | SIEM batch queue       | Flush on size + periodic flush     |
 
 ---
 
 ## Testing Strategy
 
 ### Unit Tests
+
 - Policy engine rule evaluation
 - Rate limiter token bucket algorithm
 - Argument validator patterns
 - Cost tracker calculations
 
 ### Integration Tests
+
 - End-to-end request flow
 - Multi-rule evaluation
 - Approval workflow
 - Upstream server communication
 
 ### Security Tests
+
 - SQL injection pattern bypass attempts
 - Rate limit bypass attempts
 - Policy configuration tampering
 - Audit log integrity
 
 ### Performance Tests
+
 - High throughput scenarios
 - Concurrent request handling
 - Memory leak detection

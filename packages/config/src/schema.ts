@@ -287,6 +287,8 @@ export const policyConfigSchema = z.object({
           enabled: z.boolean().default(false),
           port: z.number().int().positive().default(3000),
           bind_host: z.string().default('127.0.0.1'),
+          token_env: z.string().min(1).optional(),
+          allowed_hosts: z.array(z.string().min(1)).optional(),
         })
         .optional(),
     })

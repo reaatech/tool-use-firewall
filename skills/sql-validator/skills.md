@@ -1,15 +1,18 @@
 # Skill: SQL Validator
 
 ## Description
+
 SQL injection prevention and validation for database tool calls. This skill implements comprehensive SQL safety checks to prevent destructive operations and SQL injection attacks.
 
 ## When to Use
+
 - Validating SQL queries before execution
 - Preventing SQL injection attacks
 - Blocking destructive operations (DROP, DELETE without WHERE, TRUNCATE)
 - Enforcing read-only mode for database operations
 
 ## Capabilities
+
 - SQL injection pattern detection
 - Destructive operation blocking
 - WHERE clause validation
@@ -27,45 +30,45 @@ sql_validation:
     - pattern: "DROP\\s+TABLE"
       flags: "i"
       message: "DROP TABLE is not allowed"
-      
+
     - pattern: "TRUNCATE\\s+TABLE"
       flags: "i"
       message: "TRUNCATE is not allowed"
-      
+
     - pattern: "DROP\\s+DATABASE"
       flags: "i"
       message: "DROP DATABASE is not allowed"
-      
+
     - pattern: "CREATE\\s+(OR\\s+REPLACE\\s+)?(FUNCTION|PROCEDURE|TRIGGER)"
       flags: "i"
       message: "Creating database objects is not allowed"
-  
+
   # Require WHERE clause for these operations
   require_where_clause:
     - "DELETE"
     - "UPDATE"
-    
+
   # Allow only these statement types in read-only mode
   read_only_statements:
     - "SELECT"
     - "SHOW"
     - "DESCRIBE"
     - "EXPLAIN"
-    
+
   # Additional injection patterns
   injection_patterns:
     - pattern: "UNION\\s+(ALL\\s+)?SELECT"
       flags: "i"
       message: "UNION SELECT is not allowed"
-      
+
     - pattern: ";\\s*(DROP|DELETE|TRUNCATE|ALTER|CREATE)"
       flags: "i"
       message: "Multiple statements not allowed"
-      
+
     - pattern: "OR\\s+1\\s*=\\s*1"
       flags: "i"
       message: "Tautology-based injection detected"
-      
+
     - pattern: "'\\s*OR\\s+'"
       flags: "i"
       message: "String-based injection detected"
@@ -74,6 +77,7 @@ sql_validation:
 ## Implementation
 
 ### SQL Validator
+
 ```typescript
 // src/policies/sql-validator.ts
 export interface SQLValidationResult {
@@ -91,48 +95,48 @@ export class SQLValidator {
   private readOnlyStatements: string[] = [];
 
   constructor(config: SQLValidationConfig) {
-    this.blockedPatterns = config.blocked_patterns.map(p => ({
+    this.blockedPatterns = config.blocked_patterns.map((p) => ({
       ...p,
-      regex: new RegExp(p.pattern, p.flags)
+      regex: new RegExp(p.pattern, p.flags),
     }));
-    
-    this.injectionPatterns = config.injection_patterns.map(p => ({
+
+    this.injectionPatterns = config.injection_patterns.map((p) => ({
       ...p,
-      regex: new RegExp(p.pattern, p.flags)
+      regex: new RegExp(p.pattern, p.flags),
     }));
-    
+
     this.requireWhereClauseStatements = config.require_where_clause || [];
     this.readOnlyStatements = config.read_only_statements || [];
   }
 
   validate(query: string, options?: ValidationOptions): SQLValidationResult {
     const normalizedQuery = query.trim().replace(/\s+/g, ' ');
-    
+
     // Check blocked patterns
     for (const pattern of this.blockedPatterns) {
       if (pattern.regex.test(normalizedQuery)) {
         return {
           valid: false,
           reason: pattern.message,
-          riskLevel: 'CRITICAL'
+          riskLevel: 'CRITICAL',
         };
       }
     }
-    
+
     // Check injection patterns
     for (const pattern of this.injectionPatterns) {
       if (pattern.regex.test(normalizedQuery)) {
         return {
           valid: false,
           reason: pattern.message,
-          riskLevel: 'HIGH'
+          riskLevel: 'HIGH',
         };
       }
     }
-    
+
     // Determine query type
     const queryType = this.getQueryType(normalizedQuery);
-    
+
     // Check WHERE clause requirement
     if (this.requireWhereClauseStatements.includes(queryType)) {
       const hasWhere = /WHERE\s+/i.test(normalizedQuery);
@@ -142,37 +146,39 @@ export class SQLValidator {
           reason: `${queryType} statement requires a WHERE clause`,
           queryType,
           hasWhereClause: false,
-          riskLevel: 'HIGH'
+          riskLevel: 'HIGH',
         };
       }
     }
-    
+
     // Check read-only mode
     if (options?.readOnly && !this.readOnlyStatements.includes(queryType)) {
       return {
         valid: false,
         reason: `Only ${this.readOnlyStatements.join(', ')} statements are allowed in read-only mode`,
         queryType,
-        riskLevel: 'MEDIUM'
+        riskLevel: 'MEDIUM',
       };
     }
-    
+
     return {
       valid: true,
       queryType,
       hasWhereClause: /WHERE\s+/i.test(normalizedQuery),
-      riskLevel: this.assessRisk(normalizedQuery)
+      riskLevel: this.assessRisk(normalizedQuery),
     };
   }
 
   private getQueryType(query: string): string {
-    const match = query.match(/^\s*(SELECT|INSERT|UPDATE|DELETE|CREATE|DROP|ALTER|TRUNCATE|SHOW|DESCRIBE|EXPLAIN)/i);
+    const match = query.match(
+      /^\s*(SELECT|INSERT|UPDATE|DELETE|CREATE|DROP|ALTER|TRUNCATE|SHOW|DESCRIBE|EXPLAIN)/i,
+    );
     return match ? match[1].toUpperCase() : 'UNKNOWN';
   }
 
   private assessRisk(query: string): 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' {
     const queryType = this.getQueryType(query);
-    
+
     switch (queryType) {
       case 'SELECT':
       case 'SHOW':
@@ -192,12 +198,13 @@ export class SQLValidator {
 ```
 
 ### Integration with Policy Engine
+
 ```typescript
 // src/policies/sql-validation-middleware.ts
 export class SQLValidationMiddleware implements Middleware {
   constructor(
     private validator: SQLValidator,
-    private config: SQLValidationConfig
+    private config: SQLValidationConfig,
   ) {}
 
   async execute(context: RequestContext): Promise<MiddlewareResult> {
@@ -209,12 +216,12 @@ export class SQLValidationMiddleware implements Middleware {
     if (!query) {
       return {
         action: 'BLOCK',
-        reason: 'Missing query argument'
+        reason: 'Missing query argument',
       };
     }
 
     const result = this.validator.validate(query, {
-      readOnly: this.config.read_only
+      readOnly: this.config.read_only,
     });
 
     if (!result.valid) {
@@ -223,8 +230,8 @@ export class SQLValidationMiddleware implements Middleware {
         reason: result.reason,
         metadata: {
           queryType: result.queryType,
-          riskLevel: result.riskLevel
-        }
+          riskLevel: result.riskLevel,
+        },
       };
     }
 
@@ -232,7 +239,7 @@ export class SQLValidationMiddleware implements Middleware {
     if (result.riskLevel === 'HIGH') {
       context.logger.warn('High-risk SQL query detected', {
         query,
-        queryType: result.queryType
+        queryType: result.queryType,
       });
     }
 
@@ -244,6 +251,7 @@ export class SQLValidationMiddleware implements Middleware {
 ## Error Responses
 
 ### Blocked Query
+
 ```json
 {
   "error": {
@@ -259,6 +267,7 @@ export class SQLValidationMiddleware implements Middleware {
 ```
 
 ### Missing WHERE Clause
+
 ```json
 {
   "error": {
@@ -277,6 +286,7 @@ export class SQLValidationMiddleware implements Middleware {
 ## Testing
 
 ### Unit Tests
+
 ```typescript
 describe('SQLValidator', () => {
   let validator: SQLValidator;
@@ -284,13 +294,17 @@ describe('SQLValidator', () => {
   beforeEach(() => {
     validator = new SQLValidator({
       blocked_patterns: [
-        { pattern: 'DROP\\s+TABLE', flags: 'i', message: 'DROP TABLE is not allowed' }
+        { pattern: 'DROP\\s+TABLE', flags: 'i', message: 'DROP TABLE is not allowed' },
       ],
       injection_patterns: [
-        { pattern: 'UNION\\s+(ALL\\s+)?SELECT', flags: 'i', message: 'UNION SELECT is not allowed' }
+        {
+          pattern: 'UNION\\s+(ALL\\s+)?SELECT',
+          flags: 'i',
+          message: 'UNION SELECT is not allowed',
+        },
       ],
       require_where_clause: ['DELETE', 'UPDATE'],
-      read_only_statements: ['SELECT', 'SHOW', 'DESCRIBE', 'EXPLAIN']
+      read_only_statements: ['SELECT', 'SHOW', 'DESCRIBE', 'EXPLAIN'],
     });
   });
 
@@ -314,7 +328,9 @@ describe('SQLValidator', () => {
   });
 
   it('should detect UNION SELECT injection', () => {
-    const result = validator.validate("SELECT * FROM users WHERE id = 1 UNION SELECT * FROM passwords");
+    const result = validator.validate(
+      'SELECT * FROM users WHERE id = 1 UNION SELECT * FROM passwords',
+    );
     expect(result.valid).toBe(false);
     expect(result.reason).toBe('UNION SELECT is not allowed');
   });
@@ -333,6 +349,7 @@ describe('SQLValidator', () => {
 ```
 
 ## Output
+
 - Comprehensive SQL validation
 - Injection pattern detection
 - Destructive operation blocking
@@ -341,6 +358,7 @@ describe('SQLValidator', () => {
 - Risk level assessment
 
 ## Related Skills
+
 - `policy-engine` - Integrate SQL validation as a policy
 - `audit-logger` - Log blocked SQL queries
 - `security-review` - Review SQL validation rules
