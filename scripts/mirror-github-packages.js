@@ -320,7 +320,13 @@ const skipped = [];
 const rehearsed = [];
 
 try {
-  const releases = targets.map((target) => verifyNpmRelease(verifyRemoteRelease(target)));
+  const releases = targets
+    .map((target) => verifyNpmRelease(verifyRemoteRelease(target)))
+    .map((release) => ({
+      ...release,
+      npmName: release.name,
+      name: release.name.startsWith('@') ? release.name : `@reaatech/${release.name}`,
+    }));
   const pending = [];
   for (const release of releases) {
     if (githubPackageExists(release)) {
@@ -350,10 +356,17 @@ try {
     const manifest = readManifest(path.join(packageDirectory, 'package.json'));
     if (
       manifest.private === true ||
-      manifest.name !== release.name ||
+      manifest.name !== release.npmName ||
       manifest.version !== release.version
     ) {
       throw new Error(`Checked-out package does not match ${release.tag}.`);
+    }
+
+    if (manifest.name !== release.name) {
+      writeFileSync(
+        path.join(packageDirectory, 'package.json'),
+        `${JSON.stringify({ ...manifest, name: release.name }, null, 2)}\n`,
+      );
     }
 
     const publishArgs = [
